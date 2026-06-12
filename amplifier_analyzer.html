@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Class-A Amplifier Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IM+Fell+English:ital@0;1&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet"/>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --paper:   #f5f0e8;
+  --paper2:  #ede8dc;
+  --paper3:  #e4ddd0;
+  --ink:     #2c2416;
+  --ink2:    #5a4e38;
+  --ink3:    #8a7d65;
+  --rule:    rgba(44,36,22,0.12);
+  --red:     #8b1a1a;
+  --blue:    #1a3a6b;
+  --green:   #1a5c2a;
+  --amber:   #7a4f00;
+  --stamp:   rgba(139,26,26,0.13);
+  --border:  rgba(44,36,22,0.22);
+  --serif:   'IM Fell English', Georgia, serif;
+  --mono:    'Courier Prime', 'Courier New', monospace;
+  --display: 'Special Elite', 'Courier New', monospace;
+}
+
+html, body {
+  height: 100%;
+  background: var(--paper3);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+/* Faint ruled-paper lines over the whole page */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent,
+    transparent 23px,
+    var(--rule) 23px,
+    var(--rule) 24px
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── HEADER ── */
+header {
+  position: relative; z-index: 2;
+  background: var(--paper2);
+  border-bottom: 2px solid var(--ink);
+  padding: 18px 32px 14px;
+  display: flex; align-items: flex-end; gap: 24px;
+}
+
+.header-title {
+  flex: 1;
+}
+
+header h1 {
+  font-family: var(--display);
+  font-size: 1.55rem;
+  font-weight: 400;
+  color: var(--ink);
+  letter-spacing: 0.5px;
+  line-height: 1.1;
+}
+
+header .subtitle {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.82rem;
+  color: var(--ink2);
+  margin-top: 3px;
+}
+
+.header-stamp {
+  font-family: var(--display);
+  font-size: 0.6rem;
+  letter-spacing: 2px;
+  color: var(--red);
+  border: 2px solid var(--red);
+  padding: 4px 10px;
+  opacity: 0.75;
+  transform: rotate(-2deg);
+  white-space: nowrap;
+}
+
+/* ── LAYOUT ── */
+.layout {
+  position: relative; z-index: 1;
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  height: calc(100vh - 65px);
+}
+
+/* ── SIDEBAR ── */
+.sidebar {
+  background: var(--paper2);
+  border-right: 1.5px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow-y: auto;
+  padding-bottom: 20px;
+}
+
+.sidebar-section {
+  padding: 14px 18px 6px;
+  font-family: var(--display);
+  font-size: 0.62rem;
+  letter-spacing: 2px;
+  color: var(--ink3);
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 10px;
+}
+
+.inputs {
+  padding: 0 16px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+
+.inp-row { display: flex; flex-direction: column; gap: 3px; }
+
+.inp-row label {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.75rem;
+  color: var(--ink2);
+}
+
+.inp-row input, .inp-row select {
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.88rem;
+  padding: 5px 9px;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  -webkit-appearance: none;
+}
+
+.inp-row input:focus, .inp-row select:focus {
+  border-color: var(--ink2);
+  box-shadow: 0 0 0 2px rgba(44,36,22,0.08);
+}
+
+/* Transistor toggle */
+.toggle-wrap {
+  display: flex; border: 1px solid var(--border); border-radius: 2px;
+  overflow: hidden; margin-top: 2px;
+}
+.toggle-wrap button {
+  flex: 1; background: transparent;
+  border: none; cursor: pointer;
+  font-family: var(--display); font-size: 0.7rem;
+  letter-spacing: 2px; color: var(--ink3);
+  padding: 7px 4px;
+  transition: background 0.15s, color 0.15s;
+}
+.toggle-wrap button.on {
+  background: var(--ink); color: var(--paper);
+}
+
+/* Buttons */
+.btn-primary {
+  margin: 14px 16px 4px;
+  background: var(--ink);
+  border: none; border-radius: 2px;
+  color: var(--paper);
+  font-family: var(--display); font-size: 0.72rem;
+  letter-spacing: 3px; padding: 11px;
+  cursor: pointer; width: calc(100% - 32px);
+  transition: opacity 0.15s;
+}
+.btn-primary:hover { opacity: 0.85; }
+.btn-primary:active { opacity: 0.7; transform: scale(0.99); }
+
+.btn-secondary {
+  margin: 0 16px;
+  background: transparent;
+  border: 1px solid var(--border); border-radius: 2px;
+  color: var(--ink2);
+  font-family: var(--mono); font-size: 0.68rem;
+  letter-spacing: 1px; padding: 7px;
+  cursor: pointer; width: calc(100% - 32px);
+  transition: border-color 0.15s, color 0.15s;
+}
+.btn-secondary:hover { border-color: var(--ink); color: var(--ink); }
+
+/* Results */
+.results { padding: 0 16px; flex: 1; }
+
+.res-group { margin-bottom: 12px; }
+
+.res-group-title {
+  font-family: var(--display);
+  font-size: 0.58rem; letter-spacing: 2px;
+  color: var(--ink3); margin-bottom: 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.res-row {
+  display: flex; justify-content: space-between;
+  padding: 2px 0; font-size: 0.78rem;
+  border-bottom: 1px dotted var(--rule);
+}
+.res-row .k { color: var(--ink2); font-style: italic; font-family: var(--serif); }
+.res-row .v { font-family: var(--mono); color: var(--ink); font-weight: 700; }
+
+.region-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px; border-radius: 1px;
+  font-family: var(--display); font-size: 0.65rem; letter-spacing: 2px;
+}
+.badge-active  { background: rgba(26,92,42,0.12);  color: var(--green); border: 1px solid rgba(26,92,42,0.3); }
+.badge-sat     { background: rgba(139,26,26,0.12); color: var(--red);   border: 1px solid rgba(139,26,26,0.3);}
+.badge-cutoff  { background: rgba(26,58,107,0.12); color: var(--blue);  border: 1px solid rgba(26,58,107,0.3);}
+
+.error-box {
+  background: rgba(139,26,26,0.08); border: 1px solid rgba(139,26,26,0.3);
+  border-radius: 2px; color: var(--red);
+  font-size: 0.75rem; margin: 8px 16px;
+  padding: 8px 12px; display: none;
+}
+
+/* ── CHART PANEL ── */
+.chart-panel {
+  display: flex; flex-direction: column;
+  background: var(--paper);
+  position: relative;
+}
+
+.chart-toolbar {
+  display: flex; align-items: center; gap: 16px;
+  padding: 8px 20px;
+  background: var(--paper2);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.72rem;
+  color: var(--ink2);
+  flex-wrap: wrap;
+}
+
+.legend-chip {
+  display: flex; align-items: center; gap: 5px;
+  font-family: var(--mono); font-size: 0.68rem; color: var(--ink2);
+}
+.dot { width: 10px; height: 10px; border-radius: 50%; }
+
+.chart-hint {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 0.63rem;
+  color: var(--ink3);
+  letter-spacing: 0.5px;
+}
+
+#plotDiv { flex: 1; min-height: 0; }
+
+/* scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+@media (max-width: 700px) {
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
+  .sidebar { border-right: none; border-bottom: 1.5px solid var(--border); }
+  #plotDiv { height: 75vw; min-height: 340px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-title">
+    <h1>Class-A Amplifier Analyzer</h1>
+    <div class="subtitle">BJT Bias &amp; Load Line Calculator &mdash; NPN / PNP Transistor</div>
+  </div>
+  <div class="header-stamp">ENGINEERING TOOL</div>
+</header>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-section">CIRCUIT PARAMETERS</div>
+
+    <div class="inputs">
+      <div class="inp-row">
+        <label>V<sub>CC</sub> &mdash; Supply Voltage (V)</label>
+        <input type="number" id="VCC" value="12" step="0.1" min="0.1"/>
+      </div>
+      <div class="inp-row">
+        <label>R<sub>1</sub> &mdash; Upper Bias Resistor (k&Omega;)</label>
+        <input type="number" id="R1" value="47" step="0.1" min="0.01"/>
+      </div>
+      <div class="inp-row">
+        <label>R<sub>2</sub> &mdash; Lower Bias Resistor (k&Omega;)</label>
+        <input type="number" id="R2" value="10" step="0.1" min="0.01"/>
+      </div>
+      <div class="inp-row">
+        <label>R<sub>C</sub> &mdash; Collector Resistor (k&Omega;)</label>
+        <input type="number" id="RC" value="3.9" step="0.1" min="0.01"/>
+      </div>
+      <div class="inp-row">
+        <label>R<sub>E</sub> &mdash; Emitter Resistor (k&Omega;)</label>
+        <input type="number" id="RE" value="1" step="0.1" min="0.01"/>
+      </div>
+      <div class="inp-row">
+        <label>&beta; (Beta) &mdash; Current Gain</label>
+        <input type="number" id="Beta" value="100" step="1" min="1"/>
+      </div>
+      <div class="inp-row">
+        <label>Transistor Type</label>
+        <div class="toggle-wrap">
+          <button id="btn-npn" class="on" onclick="setType('NPN')">NPN</button>
+          <button id="btn-pnp" onclick="setType('PNP')">PNP</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="error-box" id="errBox"></div>
+
+    <button class="btn-primary" onclick="analyze()">ANALYZE &rarr;</button>
+    <button class="btn-secondary" onclick="savePlot()" style="margin-top:6px">&#8595; Save Plot as PNG</button>
+
+    <div class="sidebar-section" style="margin-top:16px">ANALYSIS RESULTS</div>
+    <div class="results" id="results">
+      <div style="color:var(--ink3);font-style:italic;font-family:var(--serif);font-size:0.8rem;padding:8px 0;line-height:1.7">
+        Enter parameters above and press <strong style="font-style:normal;font-family:var(--display)">ANALYZE</strong> to compute the Q-point and load lines.
+      </div>
+    </div>
+  </aside>
+
+  <!-- CHART -->
+  <div class="chart-panel">
+    <div class="chart-toolbar">
+      <span>Operating Regions:</span>
+      <span class="legend-chip"><span class="dot" style="background:rgba(139,26,26,0.55)"></span>Saturation</span>
+      <span class="legend-chip"><span class="dot" style="background:rgba(26,58,107,0.5)"></span>Cutoff</span>
+      <span class="legend-chip"><span class="dot" style="background:rgba(26,92,42,0.45)"></span>Active</span>
+      <span class="chart-hint">scroll to zoom &bull; drag to pan &bull; double-click to reset</span>
+    </div>
+    <div id="plotDiv"></div>
+  </div>
+</div>
+
+<script>
+var transistorType = 'NPN';
+
+function setType(t) {
+  transistorType = t;
+  document.getElementById('btn-npn').className = t === 'NPN' ? 'on' : '';
+  document.getElementById('btn-pnp').className = t === 'PNP' ? 'on' : '';
+}
+
+function showError(msg) {
+  var el = document.getElementById('errBox');
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
+
+function gv(id) {
+  var v = parseFloat(document.getElementById(id).value);
+  if (isNaN(v) || v <= 0) throw new Error(id + ' must be a positive number.');
+  return v;
+}
+
+function linspace(a, b, n) {
+  var arr = [];
+  for (var i = 0; i < n; i++) arr.push(a + (b - a) * i / (n - 1));
+  return arr;
+}
+
+function rr(k, v) {
+  return '<div class="res-row"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>';
+}
+
+function analyze() {
+  showError('');
+  try {
+    var VCC  = gv('VCC');
+    var R1   = gv('R1') * 1e3;
+    var R2   = gv('R2') * 1e3;
+    var RC   = gv('RC') * 1e3;
+    var RE   = gv('RE') * 1e3;
+    var beta = gv('Beta');
+    var isPNP = transistorType === 'PNP';
+
+    var VB = VCC * R2 / (R1 + R2);
+    var VE, IE;
+    if (isPNP) { VE = VB + 0.7; IE = (VCC - VE) / RE; }
+    else        { VE = VB - 0.7; IE = VE / RE; }
+
+    if (IE <= 0) throw new Error('IE <= 0 — transistor in cutoff. Adjust bias resistors.');
+
+    var IB = IE / (beta + 1);
+    var IC = beta * IB;
+    var VC, VCE;
+    if (isPNP) { VC = IC * RC; VCE = VE - VC; }
+    else        { VC = VCC - IC * RC; VCE = VC - VE; }
+
+    var re = 0.026 / IC;
+    var Av_bp  = -RC / re;
+    var Av_nbp = -RC / (RE + re);
+    var IcSat  = VCC / (RC + RE);
+
+    var region, badgeClass;
+    if (VCE <= 0.2)              { region = 'SATURATION'; badgeClass = 'badge-sat'; }
+    else if (IC <= 0 || VCE >= VCC){ region = 'CUTOFF';  badgeClass = 'badge-cutoff'; }
+    else                          { region = 'ACTIVE';   badgeClass = 'badge-active'; }
+
+    document.getElementById('results').innerHTML =
+      '<div class="res-group">' +
+      '<div class="res-group-title">BIAS POINT</div>' +
+      rr('V<sub>B</sub>',  VB.toFixed(3)  + ' V') +
+      rr('V<sub>E</sub>',  VE.toFixed(3)  + ' V') +
+      rr('V<sub>C</sub>',  VC.toFixed(3)  + ' V') +
+      rr('V<sub>CE</sub>', VCE.toFixed(3) + ' V') +
+      rr('I<sub>B</sub>',  (IB*1e6).toFixed(3) + ' &micro;A') +
+      rr('I<sub>C</sub>',  (IC*1e3).toFixed(3)  + ' mA') +
+      '</div>' +
+      '<div class="res-group">' +
+      '<div class="res-group-title">SMALL SIGNAL</div>' +
+      rr('r<sub>e</sub>',   re.toFixed(2) + ' &Omega;') +
+      rr('A<sub>v</sub> (bypassed)',   Av_bp.toFixed(2)) +
+      rr('A<sub>v</sub> (no bypass)',  Av_nbp.toFixed(2)) +
+      '</div>' +
+      '<div class="res-group">' +
+      '<div class="res-group-title">Q-POINT</div>' +
+      rr('I<sub>C,sat</sub>', (IcSat*1e3).toFixed(3) + ' mA') +
+      rr('V<sub>CE,off</sub>', VCC.toFixed(3) + ' V') +
+      rr('Q', '(' + VCE.toFixed(2) + ' V, ' + (IC*1e3).toFixed(2) + ' mA)') +
+      '<div class="region-badge ' + badgeClass + '">' + region + '</div>' +
+      '</div>';
+
+    /* ── PLOT ── */
+    var N = 400;
+    var xMax = VCC * 1.05;
+    var yMax = IcSat * 1e3 * 1.2;
+    var satX = 0.2;
+    var cutY = Math.max(beta * (IB*0.2) * 1e3 * 0.5, yMax * 0.06);
+    var Va = 100;
+    var vce = linspace(0, VCC, N);
+
+    /* Paper-friendly ink colours for IB curves */
+    var ibColors = [
+      '#8b1a1a', '#b34700', '#7a4f00',
+      '#1a5c2a', '#1a3a6b', '#5a1a6b', '#4a3010'
+    ];
+    var ibSteps = linspace(IB * 0.2, IB * 2.4, 7);
+
+    var traces = [];
+
+    /* Region fills */
+    traces.push({ x:[0,satX,satX,0,0], y:[0,0,yMax,yMax,0],
+      fill:'toself', mode:'none',
+      fillcolor:'rgba(139,26,26,0.10)', line:{width:0},
+      name:'Saturation region', hoverinfo:'skip' });
+
+    traces.push({ x:[0,xMax,xMax,0,0], y:[0,0,cutY,cutY,0],
+      fill:'toself', mode:'none',
+      fillcolor:'rgba(26,58,107,0.09)', line:{width:0},
+      name:'Cutoff region', hoverinfo:'skip' });
+
+    traces.push({ x:[satX,xMax,xMax,satX,satX], y:[cutY,cutY,yMax,yMax,cutY],
+      fill:'toself', mode:'none',
+      fillcolor:'rgba(26,92,42,0.07)', line:{width:0},
+      name:'Active region', hoverinfo:'skip' });
+
+    /* IB curves */
+    ibSteps.forEach(function(ib, i) {
+      var ic = vce.map(function(v){ return beta * ib * (1 - Math.exp(-v/Va)) * 1e3; });
+      traces.push({ x:vce, y:ic, mode:'lines',
+        line:{ color:ibColors[i], width:1.6, dash:'solid' },
+        name:'I<sub>B</sub> = ' + (ib*1e6).toFixed(1) + ' &micro;A',
+        hovertemplate:'VCE: %{x:.2f} V<br>IC: %{y:.2f} mA<extra>IB='+(ib*1e6).toFixed(1)+'µA</extra>' });
+    });
+
+    /* DC load line */
+    var icLoad = vce.map(function(v){ return (VCC-v)/(RC+RE)*1e3; });
+    traces.push({ x:vce, y:icLoad, mode:'lines',
+      line:{ color:'#1a3a6b', width:2.5 },
+      name:'DC Load Line',
+      hovertemplate:'VCE: %{x:.2f} V<br>IC: %{y:.2f} mA<extra>DC Load</extra>' });
+
+    /* AC load line */
+    var acSlope = -1e3/RC;
+    var acX=[], acY=[];
+    vce.forEach(function(v,i){
+      var ic = IC*1e3 + acSlope*(v-VCE);
+      if(ic>=0){ acX.push(v); acY.push(ic); }
+    });
+    traces.push({ x:acX, y:acY, mode:'lines',
+      line:{ color:'#1a5c2a', width:2, dash:'dash' },
+      name:'AC Load Line',
+      hovertemplate:'VCE: %{x:.2f} V<br>IC: %{y:.2f} mA<extra>AC Load</extra>' });
+
+    /* Q-point */
+    traces.push({ x:[VCE], y:[IC*1e3], mode:'markers',
+      marker:{ color:'#8b1a1a', size:13, symbol:'circle',
+               line:{ color:'#2c2416', width:2 } },
+      name:'Q (' + VCE.toFixed(2) + ' V, ' + (IC*1e3).toFixed(2) + ' mA)',
+      hovertemplate:'<b>Q-Point</b><br>VCE: '+VCE.toFixed(3)+' V<br>IC: '+(IC*1e3).toFixed(3)+' mA<extra></extra>' });
+
+    var annotations = [
+      { x:satX/2, y:yMax*0.5, text:'SAT', textangle:-90,
+        font:{color:'rgba(139,26,26,0.65)',size:11,family:'Special Elite'}, showarrow:false },
+      { x:VCC*0.55, y:cutY*0.45, text:'CUTOFF',
+        font:{color:'rgba(26,58,107,0.65)',size:11,family:'Special Elite'}, showarrow:false },
+      { x:VCC*0.55, y:yMax*0.55, text:'ACTIVE',
+        font:{color:'rgba(26,92,42,0.65)',size:12,family:'Special Elite'}, showarrow:false },
+    ];
+
+    var layout = {
+      paper_bgcolor: 'rgba(245,240,232,0)',
+      plot_bgcolor:  'rgba(245,240,232,0.95)',
+      font:{ family:"'Courier Prime', 'Courier New', monospace", color:'#5a4e38', size:12 },
+      title:{
+        text: 'Class-A ' + transistorType + ' Amplifier &mdash; Characteristic Curves (&beta;=' + beta + ')',
+        font:{ family:"'Special Elite', 'Courier New', monospace", color:'#2c2416', size:15 },
+        x: 0.5,
+      },
+      xaxis:{
+        title:{ text:'V<sub>CE</sub>  (V)', font:{color:'#5a4e38', size:12} },
+        range:[0, xMax],
+        gridcolor:'rgba(44,36,22,0.10)',
+        gridwidth:1,
+        griddash:'dot',
+        zeroline:true, zerolinecolor:'rgba(44,36,22,0.25)', zerolinewidth:1.5,
+        linecolor:'rgba(44,36,22,0.3)', linewidth:1,
+        tickfont:{ color:'#8a7d65', family:"'Courier Prime', monospace" },
+        showgrid:true,
+      },
+      yaxis:{
+        title:{ text:'I<sub>C</sub>  (mA)', font:{color:'#5a4e38', size:12} },
+        range:[0, yMax],
+        gridcolor:'rgba(44,36,22,0.10)',
+        gridwidth:1,
+        griddash:'dot',
+        zeroline:true, zerolinecolor:'rgba(44,36,22,0.25)', zerolinewidth:1.5,
+        linecolor:'rgba(44,36,22,0.3)', linewidth:1,
+        tickfont:{ color:'#8a7d65', family:"'Courier Prime', monospace" },
+        showgrid:true,
+      },
+      legend:{
+        bgcolor:'rgba(237,232,220,0.9)',
+        bordercolor:'rgba(44,36,22,0.2)',
+        borderwidth:1,
+        font:{ size:10, family:"'Courier Prime', monospace", color:'#2c2416' },
+        x:1, xanchor:'right', y:1,
+      },
+      annotations: annotations,
+      margin:{ l:65, r:24, t:55, b:60 },
+      dragmode:'zoom',
+      hovermode:'closest',
+    };
+
+    var config = {
+      responsive:true,
+      scrollZoom:true,
+      displayModeBar:true,
+      modeBarButtonsToRemove:['select2d','lasso2d'],
+      toImageButtonOptions:{
+        format:'png', filename:'amplifier_analysis', scale:2,
+        width:1600, height:1000,
+      },
+    };
+
+    Plotly.react('plotDiv', traces, layout, config);
+
+  } catch(e) {
+    showError(e.message);
+  }
+}
+
+function savePlot() {
+  Plotly.downloadImage('plotDiv', {
+    format:'png', width:1600, height:1000,
+    filename:'amplifier_analysis', scale:2,
+  });
+}
+
+window.addEventListener('load', function(){ analyze(); });
+document.addEventListener('keydown', function(e){ if(e.key==='Enter') analyze(); });
+</script>
+</body>
+</html>
